@@ -30,85 +30,85 @@
 
   *{box-sizing:border-box;}
   html,body{
-    margin:0; padding:0; height:100%;
+    margin:0; padding:0;
+    width:100%; height:100%;
     background:var(--bg);
     color:var(--text);
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior:none;
+    overflow:hidden;
   }
 
   #app{
-    min-height:100vh;
+    width:100vw; height:100vh; height:100dvh;
+    overflow:hidden;
     display:flex;
-    flex-direction:column;
+    flex-direction:row;
     align-items:center;
-    padding:16px;
-    gap:14px;
+    justify-content:center;
+    gap:clamp(6px,1.4vh,16px);
+    padding:clamp(4px,1.2vh,14px);
   }
 
-  /* ---------- Top bar ---------- */
-  .topbar{
-    width:100%;
-    max-width:920px;
+  /* ---------- Floating corner toolbar ---------- */
+  .corner-toolbar{
+    position:fixed;
+    top:clamp(6px,1.2vh,14px);
+    right:clamp(6px,1.2vw,14px);
     display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:10px;
+    gap:6px;
+    z-index:50;
   }
-  .brand{
-    display:flex; align-items:center; gap:8px;
-    font-weight:800; font-size:17px; letter-spacing:.2px;
-  }
-  .brand .dot{
-    width:11px;height:11px;border-radius:3px;background:var(--accent-bright);
-    box-shadow:0 0 0 3px rgba(143,206,79,.18);
-  }
-  .topbar-actions{display:flex; gap:8px;}
 
   .icon-btn{
     background:var(--panel-light);
     border:none;
     color:var(--text);
-    width:38px; height:38px;
+    width:34px; height:34px;
     border-radius:8px;
     display:flex; align-items:center; justify-content:center;
     cursor:pointer;
     transition:background .15s ease, transform .1s ease;
+    opacity:.85;
   }
-  .icon-btn:hover{background:#46453f;}
+  .icon-btn:hover{background:#46453f; opacity:1;}
   .icon-btn:active{transform:scale(.93);}
-  .icon-btn svg{width:18px; height:18px;}
+  .icon-btn svg{width:16px; height:16px;}
 
   /* ---------- Main layout ---------- */
   .layout{
-    width:100%;
-    max-width:920px;
+    height:100%;
+    max-height:100%;
     display:flex;
-    gap:18px;
-    align-items:flex-start;
-    flex-wrap:wrap;
+    gap:clamp(6px,1.4vw,18px);
+    align-items:center;
     justify-content:center;
+    flex-wrap:nowrap;
   }
 
   .board-col{
     display:flex;
     flex-direction:column;
     align-items:center;
-    gap:10px;
+    justify-content:center;
+    gap:clamp(4px,0.9vh,10px);
     flex:0 0 auto;
+    height:100%;
+    max-height:100%;
   }
 
   /* ---------- Player strip ---------- */
   .player-strip{
-    width:min(640px,92vw);
+    width:var(--board-size, 480px);
     display:flex;
     align-items:center;
     justify-content:space-between;
     background:var(--panel);
     border-radius:var(--radius);
-    padding:8px 12px;
+    padding:clamp(4px,0.8vh,8px) 12px;
     box-shadow:var(--shadow);
+    flex:0 0 auto;
   }
   .player-strip.flipped{ transform: rotate(180deg); }
   .player-strip.flipped .player-name,
@@ -122,6 +122,20 @@
   .player-swatch.w{ background:var(--white-piece-fill); border:1.5px solid #2c2a27;}
   .player-swatch.b{ background:var(--black-piece-fill); border:1.5px solid #2c2a27;}
   .player-name{ font-weight:700; font-size:14px; white-space:nowrap;}
+  .player-name .name-text{
+    display:inline-block;
+    outline:none;
+    border-radius:4px;
+    padding:1px 5px;
+    margin:-1px -5px;
+    cursor:text;
+    max-width:160px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    transition:background .12s ease;
+  }
+  .player-name .name-text:hover{ background:rgba(255,255,255,.07); }
+  .player-name .name-text:focus{ background:rgba(255,255,255,.1); box-shadow:0 0 0 1.5px var(--accent-bright); }
   .player-name .turn-tag{
     margin-left:7px; font-size:10.5px; font-weight:700;
     color:var(--accent-bright); letter-spacing:.4px;
@@ -161,13 +175,14 @@
   /* ---------- Board ---------- */
   .board-wrap{
     position:relative;
-    width:min(640px,92vw);
-    aspect-ratio:1/1;
+    width:var(--board-size, 480px);
+    height:var(--board-size, 480px);
     border-radius:4px;
     box-shadow:var(--shadow);
     background:var(--board-border);
     padding:0;
     touch-action:none;
+    flex:0 0 auto;
   }
   .board-image-layer{
     position:absolute;
@@ -332,22 +347,82 @@
   .btn-secondary{ background:var(--panel-light); color:var(--text); }
   .btn-secondary:hover{ background:#46453f; }
 
+  /* ---------- Setup (startup) modal ---------- */
+  .setup-card{
+    background:var(--panel);
+    border-radius:14px;
+    padding:26px 26px 22px;
+    box-shadow:0 14px 50px rgba(0,0,0,.55);
+    width:min(360px, 88vw);
+    max-height:90vh;
+    overflow-y:auto;
+  }
+  .setup-title{
+    margin:0 0 2px; font-size:20px; text-align:center; letter-spacing:.2px;
+  }
+  .setup-sub{
+    margin:0 0 18px; font-size:13px; color:var(--text-dim); text-align:center;
+  }
+  .setup-field{
+    margin-bottom:12px;
+  }
+  .setup-field label{
+    display:flex; align-items:center; gap:7px;
+    font-size:12.5px; font-weight:700; color:var(--text-dim);
+    margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px;
+  }
+  .setup-field label .player-swatch{ width:11px; height:11px; }
+  .setup-field input{
+    width:100%;
+    background:var(--panel-light);
+    border:1.5px solid transparent;
+    border-radius:7px;
+    padding:9px 11px;
+    font-size:14.5px;
+    font-weight:600;
+    color:var(--text);
+    outline:none;
+    transition:border-color .12s ease;
+  }
+  .setup-field input::placeholder{ color:var(--text-faint); font-weight:500; }
+  .setup-field input:focus{ border-color:var(--accent-bright); }
+
+  .setup-card .setting-row{ margin-bottom:11px; }
+  .setup-card .timectrl{ padding:7px 9px; }
+
+  .setup-start-btn{
+    width:100%;
+    margin-top:14px;
+    padding:12px 16px;
+    font-size:15px;
+  }
+
   /* ---------- Side panel ---------- */
   .side-panel{
-    width:240px;
+    width:clamp(180px,18vw,240px);
     flex:0 0 auto;
     background:var(--panel);
     border-radius:10px;
     box-shadow:var(--shadow);
-    padding:14px;
+    padding:clamp(8px,1.4vh,14px);
     display:flex;
     flex-direction:column;
-    gap:12px;
-    max-height:min(640px,92vw);
+    gap:clamp(6px,1.2vh,12px);
+    height:var(--board-size, 480px);
+    max-height:100%;
+    overflow-y:auto;
+    overflow-x:hidden;
   }
   .panel-section-title{
     font-size:11px; text-transform:uppercase; letter-spacing:.6px;
     color:var(--text-faint); font-weight:700;
+  }
+
+  .moves-section{
+    flex:1 1 auto;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
   }
 
   .status-line{
@@ -376,8 +451,7 @@
     font-size:13px;
     font-family:"SF Mono",Consolas,Menlo,monospace;
     padding-right:4px;
-    min-height:80px;
-    max-height:280px;
+    min-height:0;
   }
   #movelist .mv-num{ color:var(--text-faint); align-self:center; }
   #movelist .mv-w, #movelist .mv-b{
@@ -424,15 +498,17 @@
     font-size:12.5px;
   }
 
-  footer.hint{
-    font-size:11.5px; color:var(--text-faint); text-align:center; max-width:640px;
+  @media (max-width: 520px){
+    #app{ flex-direction:column; justify-content:center; padding:clamp(4px,1vh,8px); gap:clamp(4px,0.8vh,8px); }
+    .layout{ flex-direction:column; align-items:center; height:auto; max-height:100%; }
+    .board-col{ height:auto; max-height:none; }
+    .side-panel{ width:var(--board-size,480px); height:auto; max-height:clamp(110px,26vh,200px); }
+    .corner-toolbar{ top:clamp(4px,0.8vh,8px); right:clamp(4px,1vw,8px); }
   }
-
-  @media (max-width: 640px){
-    .layout{ flex-direction:column; align-items:center; }
-    .side-panel{ width:min(640px,92vw); max-height:none; }
-    #movelist{ max-height:140px; }
-  }
+  #app.stacked-layout{ flex-direction:column; justify-content:center; padding:clamp(4px,1vh,8px); gap:clamp(4px,0.8vh,8px); }
+  #app.stacked-layout .layout{ flex-direction:column; align-items:center; height:auto; max-height:100%; }
+  #app.stacked-layout .board-col{ height:auto; max-height:none; }
+  #app.stacked-layout .side-panel{ width:var(--board-size,480px); height:auto; max-height:clamp(110px,26vh,200px); }
 
   @media (prefers-reduced-motion: reduce){
     *{ transition:none !important; animation:none !important; }
@@ -440,26 +516,22 @@
 </style>
 </head>
 <body>
+<div class="corner-toolbar">
+  <button class="icon-btn" id="flipBtn" title="Flip board">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+  </button>
+  <button class="icon-btn" id="newGameBtn" title="New game">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
+  </button>
+</div>
 <div id="app">
-
-  <div class="topbar">
-    <div class="brand"><span class="dot"></span> Pass &amp; Play Chess</div>
-    <div class="topbar-actions">
-      <button class="icon-btn" id="flipBtn" title="Flip board">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-      </button>
-      <button class="icon-btn" id="newGameBtn" title="New game">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"/><path d="M20.49 15a9 9 0 0 1-14.85 3.36L1 14"/></svg>
-      </button>
-    </div>
-  </div>
 
   <div class="layout">
     <div class="board-col">
       <div class="player-strip flipped" id="strip-black">
         <div class="player-id">
           <span class="player-swatch b"></span>
-          <span class="player-name">Player 2<span class="turn-tag">to move</span></span>
+          <span class="player-name"><span class="name-text" id="name-black" contenteditable="true" spellcheck="false">Player 2</span><span class="turn-tag">to move</span></span>
         </div>
         <div class="captured" id="cap-black"></div>
         <div class="clock hidden" id="clock-black">10:00</div>
@@ -473,7 +545,7 @@
       <div class="player-strip" id="strip-white">
         <div class="player-id">
           <span class="player-swatch w"></span>
-          <span class="player-name">Player 1<span class="turn-tag">to move</span></span>
+          <span class="player-name"><span class="name-text" id="name-white" contenteditable="true" spellcheck="false">Player 1</span><span class="turn-tag">to move</span></span>
         </div>
         <div class="captured" id="cap-white"></div>
         <div class="clock hidden" id="clock-white">10:00</div>
@@ -483,7 +555,7 @@
     <div class="side-panel">
       <div class="status-line" id="statusLine"><span class="pulse"></span><span id="statusText">White to move</span></div>
 
-      <div>
+      <div class="moves-section">
         <div class="panel-section-title" style="margin-bottom:6px;">Moves</div>
         <div id="movelist"></div>
       </div>
@@ -517,8 +589,6 @@
       <button class="btn btn-secondary" id="resignBtn" style="width:100%;">Resign</button>
     </div>
   </div>
-
-  <footer class="hint">Two players, one device. The board flips after each move so the player to move always sees their pieces at the bottom — turn it off in Settings if you'd rather pass the device around without flipping.</footer>
 </div>
 
 <div class="modal-backdrop" id="promoBackdrop">
@@ -537,6 +607,44 @@
       <button class="btn btn-secondary" id="endCloseBtn">Close</button>
       <button class="btn btn-primary" id="endRematchBtn">Rematch</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="setupBackdrop">
+  <div class="setup-card">
+    <h2 class="setup-title">Pass &amp; Play Chess</h2>
+    <p class="setup-sub">Set up your game</p>
+
+    <div class="setup-field">
+      <label for="setupWhiteName"><span class="player-swatch w"></span> White</label>
+      <input type="text" id="setupWhiteName" maxlength="24" placeholder="Player 1" autocomplete="off">
+    </div>
+    <div class="setup-field">
+      <label for="setupBlackName"><span class="player-swatch b"></span> Black</label>
+      <input type="text" id="setupBlackName" maxlength="24" placeholder="Player 2" autocomplete="off">
+    </div>
+
+    <div class="setting-row">
+      <span>Auto-flip each turn</span>
+      <div class="toggle on" id="setupAutoFlipToggle"></div>
+    </div>
+    <div class="setting-row">
+      <span>Show legal moves</span>
+      <div class="toggle on" id="setupShowHintsToggle"></div>
+    </div>
+    <div class="setting-row">
+      <span>Game clock</span>
+      <select class="timectrl" id="setupTimeSelect">
+        <option value="0">Off</option>
+        <option value="3">3 min</option>
+        <option value="5">5 min</option>
+        <option value="10">10 min</option>
+        <option value="15">15 min</option>
+        <option value="30">30 min</option>
+      </select>
+    </div>
+
+    <button class="btn btn-primary setup-start-btn" id="setupStartBtn">Start game</button>
   </div>
 </div>
 

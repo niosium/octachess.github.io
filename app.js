@@ -476,9 +476,10 @@
     if (clockInterval) clearInterval(clockInterval);
     if (clockEnabled) startClockTick();
     render();
+    scheduleResize();
   }
 
-  document.getElementById('newGameBtn').addEventListener('click', startNewGame);
+  document.getElementById('newGameBtn').addEventListener('click', openSetupModal);
 
   document.getElementById('flipBtn').addEventListener('click', ()=>{
     boardFlipped = !boardFlipped;
@@ -512,15 +513,18 @@
   autoFlipToggle.addEventListener('click', ()=>{
     autoFlip = !autoFlip;
     autoFlipToggle.classList.toggle('on', autoFlip);
+    saveSettings({ autoFlip });
   });
   const showHintsToggle = document.getElementById('showHintsToggle');
   showHintsToggle.addEventListener('click', ()=>{
     showHints = !showHints;
     showHintsToggle.classList.toggle('on', showHints);
+    saveSettings({ showHints });
     render();
   });
-  document.getElementById('timeSelect').addEventListener('change', ()=>{
-    // applies on next "New game"
+  document.getElementById('timeSelect').addEventListener('change', (e)=>{
+    saveSettings({ clockMinutes: +e.target.value });
+    // takes effect on next "New game"
   });
 
   document.getElementById('promoBackdrop').addEventListener('click', (e)=>{
@@ -528,6 +532,193 @@
       e.target.classList.remove('show');
       clearSelection();
     }
+  });
+
+  // ---------- Unified settings: persisted across reopens via localStorage ----------
+  const SETTINGS_KEY = 'passPlayChess.settings';
+  const DEFAULT_SETTINGS = { whiteName:'Player 1', blackName:'Player 2', autoFlip:true, showHints:true, clockMinutes:0 };
+
+  function loadSettings(){
+    try{
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      return { ...DEFAULT_SETTINGS, ...saved };
+    } catch(e){ return { ...DEFAULT_SETTINGS }; }
+  }
+  function saveSettings(partial){
+    const current = loadSettings();
+    const merged = { ...current, ...partial };
+    try{ localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch(e){ /* private mode etc. */ }
+    return merged;
+  }
+
+  const nameWhiteEl = document.getElementById('name-white');
+  const nameBlackEl = document.getElementById('name-black');
+
+  function setupEditableName(el, fallback, settingsKey){
+    el.addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter'){ e.preventDefault(); el.blur(); }
+    });
+    el.addEventListener('input', ()=>{
+      if (el.textContent.length > 24) el.textContent = el.textContent.slice(0,24);
+    });
+    el.addEventListener('blur', ()=>{
+      const cleaned = el.textContent.replace(/\s+/g,' ').trim();
+      el.textContent = cleaned || fallback;
+      saveSettings({ [settingsKey]: el.textContent });
+    });
+    el.addEventListener('focus', ()=>{
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    });
+  }
+  setupEditableName(nameWhiteEl, 'Player 1', 'whiteName');
+  setupEditableName(nameBlackEl, 'Player 2', 'blackName');
+
+  function applySettingsToUI(settings){
+    nameWhiteEl.textContent = settings.whiteName || 'Player 1';
+    nameBlackEl.textContent = settings.blackName || 'Player 2';
+    autoFlip = !!settings.autoFlip;
+    showHints = !!settings.showHints;
+    autoFlipToggle.classList.toggle('on', autoFlip);
+    showHintsToggle.classList.toggle('on', showHints);
+    document.getElementById('timeSelect').value = String(settings.clockMinutes || 0);
+  }
+
+  // ---------- Responsive sizing: compute board size so everything fits the
+  // viewport with no scrolling, in both side-by-side (wide) and stacked
+  // (narrow/short) layouts. Row (side-by-side) layout is preferred whenever
+  // it can show the full side panel without internal scrolling; we only
+  // fall back to a stacked layout on genuinely narrow viewports where
+  // row-layout's width becomes the bottleneck. ----------
+  const appEl = document.getElementById('app');
+  const sidePanelElForMeasure = document.querySelector('.side-panel');
+
+  const HARD_STACK_WIDTH = 520; // below this, always stack regardless of height
+  const MIN_BOARD = 160;
+  let panelNaturalHeight = null;
+
+  function measurePanelNaturalHeight(){
+    // Temporarily release the height cap to measure the panel's natural
+    // (unclamped) content height once, so we know how much room row-layout
+    // needs to avoid internal scrolling. Cached after first measurement
+    // since content structure doesn't change at runtime.
+    const prevHeight = sidePanelElForMeasure.style.height;
+    const prevMaxHeight = sidePanelElForMeasure.style.maxHeight;
+    sidePanelElForMeasure.style.height = 'auto';
+    sidePanelElForMeasure.style.maxHeight = 'none';
+    const h = sidePanelElForMeasure.scrollHeight;
+    sidePanelElForMeasure.style.height = prevHeight;
+    sidePanelElForMeasure.style.maxHeight = prevMaxHeight;
+    return h;
+  }
+
+  function recomputeBoardSize(){
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const stripH = stripWhite.getBoundingClientRect().height || 44;
+    const colGap = 8;     // approximate .board-col gap at current clamp scale
+    const outerPad = 16;  // approximate #app padding budget on each axis
+
+    if (panelNaturalHeight === null) panelNaturalHeight = measurePanelNaturalHeight();
+
+    // Candidate A: row layout (board beside side panel)
+    const sidePanelW = Math.min(240, Math.max(180, vw*0.18));
+    const rowAvailH = vh - outerPad - (stripH*2) - (colGap*2);
+    const rowAvailW = vw - outerPad - sidePanelW - 18;
+    const rowSize = Math.min(rowAvailH, rowAvailW);
+
+    // Candidate B: stacked layout (board above a height-capped side panel)
+    const sidePanelMaxH = Math.min(200, vh*0.26);
+    const stackAvailW = vw - outerPad;
+    const stackAvailH = vh - outerPad - (stripH*2) - (colGap*2) - sidePanelMaxH - 8;
+    const stackSize = Math.min(stackAvailW, stackAvailH);
+
+    const mustStack = vw <= HARD_STACK_WIDTH;
+    // Row layout is comfortable if its board (== side panel height in row
+    // mode) is tall enough to show the panel's full content without
+    // internal scrolling.
+    const rowIsComfortable = rowSize >= panelNaturalHeight;
+    const useStacked = mustStack || (!rowIsComfortable && stackSize > rowSize);
+
+    appEl.classList.toggle('stacked-layout', useStacked);
+    const chosen = useStacked ? stackSize : rowSize;
+    const size = Math.max(MIN_BOARD, chosen);
+    document.documentElement.style.setProperty('--board-size', size+'px');
+  }
+
+  let resizeRaf = null;
+  function scheduleResize(){
+    if (resizeRaf) cancelAnimationFrame(resizeRaf);
+    resizeRaf = requestAnimationFrame(()=>{
+      recomputeBoardSize();
+      // strip height can change after the first measurement (e.g. font load,
+      // clock visibility toggle) so do a quick second pass next frame.
+      requestAnimationFrame(recomputeBoardSize);
+    });
+  }
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', scheduleResize);
+  if (window.visualViewport){
+    window.visualViewport.addEventListener('resize', scheduleResize);
+  }
+
+  // ---------- Startup setup modal ----------
+  const setupBackdrop = document.getElementById('setupBackdrop');
+  const setupWhiteInput = document.getElementById('setupWhiteName');
+  const setupBlackInput = document.getElementById('setupBlackName');
+  const setupAutoFlipToggle = document.getElementById('setupAutoFlipToggle');
+  const setupShowHintsToggle = document.getElementById('setupShowHintsToggle');
+  const setupTimeSelect = document.getElementById('setupTimeSelect');
+  const setupStartBtn = document.getElementById('setupStartBtn');
+
+  let setupAutoFlip = true;
+  let setupShowHints = true;
+
+  function openSetupModal(){
+    const s = loadSettings();
+    setupWhiteInput.value = s.whiteName || '';
+    setupBlackInput.value = s.blackName || '';
+    setupAutoFlip = !!s.autoFlip;
+    setupShowHints = !!s.showHints;
+    setupAutoFlipToggle.classList.toggle('on', setupAutoFlip);
+    setupShowHintsToggle.classList.toggle('on', setupShowHints);
+    setupTimeSelect.value = String(s.clockMinutes || 0);
+    setupBackdrop.classList.add('show');
+    setTimeout(()=> setupWhiteInput.focus({preventScroll:true}), 50);
+  }
+
+  setupAutoFlipToggle.addEventListener('click', ()=>{
+    setupAutoFlip = !setupAutoFlip;
+    setupAutoFlipToggle.classList.toggle('on', setupAutoFlip);
+  });
+  setupShowHintsToggle.addEventListener('click', ()=>{
+    setupShowHints = !setupShowHints;
+    setupShowHintsToggle.classList.toggle('on', setupShowHints);
+  });
+
+  function commitSetupAndStart(){
+    const whiteName = setupWhiteInput.value.replace(/\s+/g,' ').trim().slice(0,24) || 'Player 1';
+    const blackName = setupBlackInput.value.replace(/\s+/g,' ').trim().slice(0,24) || 'Player 2';
+    const clockMinutes = +setupTimeSelect.value;
+    const settings = saveSettings({
+      whiteName, blackName,
+      autoFlip: setupAutoFlip,
+      showHints: setupShowHints,
+      clockMinutes,
+    });
+    applySettingsToUI(settings);
+    setupBackdrop.classList.remove('show');
+    startNewGame();
+    scheduleResize();
+  }
+  setupStartBtn.addEventListener('click', commitSetupAndStart);
+  [setupWhiteInput, setupBlackInput].forEach(input=>{
+    input.addEventListener('keydown', (e)=>{
+      if (e.key === 'Enter'){ e.preventDefault(); commitSetupAndStart(); }
+    });
   });
 
   // ---------- Init ----------
@@ -540,7 +731,10 @@
 
   buildBoardDom();
   applyBoardFlipVisual();
+  applySettingsToUI(loadSettings());
+  recomputeBoardSize();
   render(); // render immediately with built-in SVG art so the board is never blank
+  openSetupModal();
 
   ASSET_READY.then(()=>{
     applyBoardImage();
